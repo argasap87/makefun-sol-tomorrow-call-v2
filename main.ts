@@ -18,6 +18,17 @@ mkdirSync(dirname(out), { recursive: true });
 
 // Guard: never write a BOM; the gate counts raw UTF-8 characters.
 const text = CALL.replace(/^\uFEFF/, "");
+
+// Gate guard (1-300 UTF-8 characters): validate the CALL *before* writing
+// anything, so an empty or over-long entry fails loudly instead of shipping
+// a file the gate will reject.
+const chars = [...text].length;
+if (chars < 1 || chars > 300) {
+  throw new Error(`call is ${chars} chars, outside the 1-300 gate limit`);
+}
+if (text.trim().length === 0) {
+  throw new Error("call is empty or whitespace only");
+}
 const expectedBytes = Buffer.from(text, "utf8");
 writeFileSync(out, expectedBytes);
 
@@ -40,8 +51,4 @@ if (
 }
 const back = writtenBytes.toString("utf8");
 if (back !== text) throw new Error("round-trip mismatch");
-const chars = [...text].length;
-if (chars < 1 || chars > 300)
-  throw new Error(`char count ${chars} outside 1-300`);
-if (text.trim().length === 0) throw new Error("call is whitespace only");
 console.log(`wrote ${out}: ${chars} chars, ${expectedBytes.length} bytes`);
